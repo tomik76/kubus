@@ -1,4 +1,4 @@
-name: Linux Build
+name: Linux Vulkan Build
 
 on:
   push:
@@ -6,25 +6,52 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-linux:
     runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Install Dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y cmake g++ libvulkan-dev vulkan-tools libxcb1-dev libxcb-keysyms1-dev libx11-xcb-dev glslang-tools
+      - name: Install Linux Vulkan & XCB build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libvulkan-dev \
+            glslang-tools \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-keysyms1-dev
 
-    - name: Configure CMake
-      run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Configure CMake
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 
-    - name: Build Kubus
-      run: cmake --build build --config Release
+      - name: Build kubus & SPIR-V shaders
+        run: cmake --build build --config Release
 
-    - name: Upload Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: kubus-linux-binary
-        path: build/kubus
+      - name: Stage runnable Linux bundle
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist/kubus-linux-x86_64/shaders/kubus
+          cp build/kubus dist/kubus-linux-x86_64/kubus
+          cp build/shaders/kubus/*.spv dist/kubus-linux-x86_64/shaders/kubus/
+          cp README.md dist/kubus-linux-x86_64/README.md
+          chmod +x dist/kubus-linux-x86_64/kubus
+
+          echo "=== Staged files ==="
+          find dist/kubus-linux-x86_64 -type f | sort
+          SPV_COUNT=$(ls -1 dist/kubus-linux-x86_64/shaders/kubus/*.spv | wc -l)
+          echo "SPIR-V count: ${SPV_COUNT}"
+          test "${SPV_COUNT}" -eq 10
+
+      - name: Upload Linux binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubus-linux-x86_64
+          path: dist/kubus-linux-x86_64
+          if-no-files-found: error
