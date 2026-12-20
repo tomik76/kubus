@@ -1,11 +1,8 @@
-/build/
-/out/
-/.vs/
-/.vscode/
-/.idea/
+build/
+dist/
 *.spv
-*.exe
-*.out
 *.o
+*.a
+.vscode/
+.idea/
 .DS_Store
-.gemini/
